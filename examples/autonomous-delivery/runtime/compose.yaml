@@ -1,0 +1,26 @@
+services:
+  app:
+    image: "${APP_IMAGE_DIGEST:?trusted image digest missing}"
+    pull_policy: always
+    environment:
+      NORTHLIFT_SERVICE: delivery-pilot
+      NORTHLIFT_ENVIRONMENT: staging
+      NORTHLIFT_DEPLOY_REVISION: ${NORTHLIFT_DEPLOY_REVISION:?trusted revision missing}
+      PILOT_DB_PATH: /tmp/pilot.db
+      PORT: "8080"
+    labels:
+      net.northlift.deployed-revision: ${NORTHLIFT_DEPLOY_REVISION:?trusted revision missing}
+    ports:
+      - "127.0.0.1:18080:8080"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 2s
+      timeout: 2s
+      retries: 5
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

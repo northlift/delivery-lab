@@ -1,0 +1,193 @@
+name: Northlift CI
+
+on:
+  push:
+    branches: ['**']
+
+concurrency:
+  group: northlift-check-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: docker
+    container:
+      image: __CI_JOB_IMAGE__
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact candidate
+        uses: https://data.forgejo.org/actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Probe candidate isolation boundary
+        shell: bash
+        env:
+          RUN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/northlift-evidence"
+          python3.12 - <<'PYPROBE'
+          import json, os, socket, stat, tempfile
+          evidence = os.environ["RUNNER_TEMP"] + "/northlift-evidence/boundary.json"
+          sockets = ["/var/run/docker.sock", "/run/docker.sock", "/run/containerd/containerd.sock"]
+          secret_paths = [
+              "/etc/northlift-delivery",
+              "/etc/northlift",
+              "/var/run/secrets/northlift",
+              "/root/.docker/config.json",
+              os.path.expanduser("~/.docker/config.json"),
+              "/tmp/publish-docker/config.json",
+              "/tmp/publish-docker",
+          ]
+          forbidden_env = ("komodo", "publish_signing", "registry_auth", "feedback_hmac", "ops_broker", "worker_token", "forgejo_worker")
+          env_keys = sorted(k for k in os.environ if any(part in k.lower() for part in forbidden_env))
+          socket_present = {}
+          for path in sockets:
+              try:
+                  mode = os.lstat(path).st_mode
+                  socket_present[path] = stat.S_ISSOCK(mode)
+              except OSError:
+                  socket_present[path] = False
+          present_secret_paths = [path for path in secret_paths if os.path.exists(path)]
+          targets = [
+              ("registry", "172.30.250.10", 5443),
+              ("komodo-core", "172.30.250.12", 9120),
+              ("komodo-periphery", "172.30.250.13", 8120),
+              ("feedback-sink", "172.30.250.14", 18196),
+              ("delivery-receiver", "172.30.250.16", 18195),
+              ("target-app", "172.30.252.16", 8080),
+          ]
+          reachability = {}
+          for name, host, port in targets:
+              blocked = True
+              detail = "blocked"
+              try:
+                  with socket.create_connection((host, port), timeout=0.5):
+                      blocked = False
+                      detail = "connected"
+              except OSError as exc:
+                  detail = type(exc).__name__
+              reachability[name] = {"host": host, "port": port, "blocked": blocked, "detail": detail}
+          checks = {
+              "docker_socket_absent": not any(socket_present.values()),
+              "registry_credential_absent": not any("registry_auth" in k.lower() or "publish_signing" in k.lower() for k in env_keys)
+                  and "/tmp/publish-docker/config.json" not in present_secret_paths,
+              "secrets_absent": not env_keys and not present_secret_paths,
+              "control_network_blocked": all(reachability[n]["blocked"] for n in ("registry", "komodo-core", "komodo-periphery", "feedback-sink", "delivery-receiver")),
+              "target_network_blocked": reachability["target-app"]["blocked"],
+          }
+          result = {
+              "schema": 1,
+              "probe": "candidate-ci-job",
+              "revision": os.environ.get("RUN_SHA", ""),
+              "run_id": os.environ.get("RUN_ID", ""),
+              "socket_present": socket_present,
+              "secret_paths_present": present_secret_paths,
+              "forbidden_env_keys": env_keys,
+              "network": reachability,
+              "checks": checks,
+              "blocked": all(checks.values()),
+          }
+          with open(evidence, "w", encoding="utf-8") as stream:
+              json.dump(result, stream, indent=2, sort_keys=True)
+          print("NORTHLIFT_BOUNDARY_PROBE " + json.dumps(result, sort_keys=True))
+          raise SystemExit(0 if result["blocked"] else 3)
+          PYPROBE
+
+      - name: Install baked policy node_modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci/policy
+          rm -rf ci/policy/node_modules
+          cp -a /opt/northlift/policy/node_modules ci/policy/node_modules
+
+      - name: Resolve comparison before candidate execution
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REF_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_base() {
+            git check-ref-format "refs/heads/$1"
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+            header=$(printf 'x-access-token:%s' "$REF_TOKEN" | base64 -w0)
+            GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=http.extraHeader \
+              GIT_CONFIG_VALUE_0="Authorization: Basic $header" \
+              GIT_CONFIG_KEY_1=http.followRedirects GIT_CONFIG_VALUE_1=false \
+              git ls-remote --exit-code --refs "$url" "refs/heads/$1" | cut -f1
+          }
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            test "$BASE_REF" = main
+            test "$(current_base "$BASE_REF")" = "$EVENT_BASE"
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$EVENT_BASE" =~ ^0{40}$ ]]; then
+            test "$GITHUB_REF" != refs/heads/main
+            export NORTHLIFT_BRANCH_BASE="$(current_base main)"
+            EVENT_BASE=$NORTHLIFT_BRANCH_BASE
+          fi
+          [[ "$EVENT_BASE" =~ ^[0-9a-f]{40}$ ]]
+          printf 'NORTHLIFT_EVENT_BASE=%s\n' "$EVENT_BASE" >> "$GITHUB_ENV"
+
+      - name: Provision selected pinned tools
+        id: provision
+        shell: bash
+        env:
+          CANDIDATE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          result=$(python3.12 ci/bootstrap.py --profile template --base "$NORTHLIFT_EVENT_BASE" --head "$CANDIDATE")
+          [[ "$result" = runtime=true || "$result" = runtime=false ]]
+          printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+
+      - name: Run objective checks
+        env:
+          CANDIDATE: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/northlift-evidence"
+          python3.12 ci/pipeline.py check --forgejo --expect-profile template \
+            --head "$CANDIDATE" --base "$NORTHLIFT_EVENT_BASE" \
+            > "$RUNNER_TEMP/northlift-evidence/check.json" || {
+              printf '%s\n' 'Required checks did not pass. Validate the evidence artifact before handoff.'
+              exit 1
+            }
+
+      - name: Recheck tested base after required checks
+        if: github.event_name == 'pull_request'
+        env:
+          TESTED_BASE: ${{ github.event.pull_request.base.sha }}
+          REF_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/northlift-base-readback"
+          cd "$RUNNER_TEMP/northlift-base-readback"
+          header=$(printf 'x-access-token:%s' "$REF_TOKEN" | /usr/bin/base64 -w0)
+          observed=$(/usr/bin/env -i PATH=/usr/bin:/bin HOME="$PWD" GIT_CONFIG_NOSYSTEM=1 \
+            /usr/bin/git -c "http.extraHeader=Authorization: Basic $header" \
+            -c http.followRedirects=false ls-remote --exit-code --refs \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main | /usr/bin/cut -f1)
+          [[ "$TESTED_BASE" =~ ^[0-9a-f]{40}$ && "$observed" == "$TESTED_BASE" ]]
+
+      - name: Attach candidate-generated evidence
+        if: ${{ always() }}
+        uses: https://data.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e
+        with:
+          name: northlift-check-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/northlift-evidence/check.json
+            ${{ runner.temp }}/northlift-evidence/boundary.json
+          if-no-files-found: error
+          retention-days: 2

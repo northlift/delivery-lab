@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "service": "delivery-pilot",
+  "persistence": {
+    "mode": "stateless",
+    "schema_version": 1,
+    "rollback_safe": true
+  },
+  "revision_check": {
+    "method": "GET",
+    "path": "/version",
+    "expected_status": 200,
+    "json_field": "revision"
+  },
+  "readiness_checks": [
+    {
+      "id": "health",
+      "method": "GET",
+      "path": "/health",
+      "expected_status": 200,
+      "json_equals": {
+        "status": "ok"
+      }
+    },
+    {
+      "id": "ready",
+      "method": "GET",
+      "path": "/ready",
+      "expected_status": 200,
+      "json_equals": {
+        "ready": true,
+        "dependencies_ok": true
+      }
+    }
+  ],
+  "functional_checks": [
+    {
+      "id": "item-pricing-roundtrip",
+      "kind": "http-sequence",
+      "isolated_test_data": true,
+      "test_identity_header": "X-Northlift-Verify-Run",
+      "steps": [
+        {
+          "name": "create-discounted-item",
+          "method": "POST",
+          "path": "/api/items",
+          "json_body": {
+            "name": "probe-${VERIFY_RUN_ID}",
+            "unit_price": 100,
+            "quantity": 10,
+            "synthetic": true
+          },
+          "expected_status": 201,
+          "json_equals": {
+            "total": 900,
+            "synthetic": true
+          },
+          "capture_json": {
+            "item_id": "id"
+          }
+        },
+        {
+          "name": "read-back-item",
+          "method": "GET",
+          "path": "/api/items/${item_id}",
+          "expected_status": 200,
+          "json_equals": {
+            "total": 900,
+            "synthetic": true
+          }
+        },
+        {
+          "name": "cleanup-probe-item",
+          "method": "DELETE",
+          "path": "/api/items/${item_id}",
+          "expected_status": 200,
+          "json_equals": {
+            "deleted": true
+          },
+          "cleanup": true
+        },
+        {
+          "name": "cleanup-synthetic-run",
+          "method": "DELETE",
+          "path": "/api/verification-runs/${VERIFY_RUN_ID}/items",
+          "expected_status": 200,
+          "json_equals": {
+            "cleaned": true
+          },
+          "cleanup": true
+        }
+      ]
+    }
+  ],
+  "metrics_checks": {
+    "enabled": true,
+    "max_error_rate": 0.05,
+    "max_p95_seconds": 2.0,
+    "max_restarts": 0,
+    "fail_on_log_errors": true
+  }
+}

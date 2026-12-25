@@ -1,0 +1,139 @@
+{
+  "extends": [
+    "helpers:pinGitHubActionDigests"
+  ],
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "internalChecksFilter": "strict",
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "prHourlyLimit": 2,
+  "prConcurrentLimit": 4,
+  "timezone": "Europe/Berlin",
+  "schedule": [
+    "* 0-5 * * *"
+  ],
+  "automergeSchedule": [
+    "* 0-5 * * *"
+  ],
+  "platformAutomerge": true,
+  "automergeStrategy": "auto",
+  "automerge": false,
+  "includePaths": [
+    "Dockerfile",
+    "pyproject.toml",
+    "uv.lock",
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "go.mod",
+    "go.sum",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".forgejo/workflows/*.yml",
+    ".forgejo/workflows/*.yaml",
+    "compose.yaml",
+    "compose.yml"
+  ],
+  "ignorePaths": [
+    "ci/**",
+    "ci-local/**"
+  ],
+  "enabledManagers": [
+    "pep621",
+    "pip_requirements",
+    "npm",
+    "dockerfile",
+    "docker-compose",
+    "github-actions",
+    "gomod",
+    "cargo"
+  ],
+  "github-actions": {
+    "managerFilePatterns": [
+      "/^\\.forgejo\\/workflows\\/[^/]+\\.ya?ml$/"
+    ]
+  },
+  "packageRules": [
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "pinDigests": true
+    },
+    {
+      "matchManagers": [
+        "pep621",
+        "pip_requirements",
+        "npm",
+        "gomod",
+        "cargo"
+      ],
+      "matchFileNames": [
+        "pyproject.toml",
+        "package.json",
+        "go.mod",
+        "Cargo.toml"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "application dependencies",
+      "automerge": false
+    },
+    {
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchFileNames": [
+        "Dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "automerge": false,
+      "matchDepTypes": [
+        "stage",
+        "final"
+      ]
+    },
+    {
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "matchFileNames": [
+        ".forgejo/workflows/**",
+        ".ci-bundle.json",
+        "ci-local/**",
+        "ci/**",
+        "renovate.json",
+        "uv.toml"
+      ],
+      "automerge": false
+    }
+  ],
+  "automergeType": "pr",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "rangeStrategy": "bump",
+    "minimumReleaseAge": "7 days",
+    "automerge": false
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": false,
+    "minimumReleaseAge": "7 days",
+    "schedule": [
+      "* 0-5 * * 1"
+    ]
+  }
+}

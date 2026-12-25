@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "stacks": {
+    "compose.yaml": {
+      "owned_inputs": [
+        "app/server.py",
+        "Dockerfile"
+      ],
+      "synthetic": {}
+    }
+  }
+}

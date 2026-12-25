@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+ci/policy/node_modules/
+ci/policy/.bootstrap.lock
+.DS_Store

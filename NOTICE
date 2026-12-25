@@ -1,0 +1,9 @@
+Northlift delivery lab
+Copyright 2026 Northlift contributors
+
+This repository is a sanitized public snapshot of the disposable Northlift
+delivery lab. It does not redistribute third-party binaries or container
+images; lab/pins.json and lab/README.md describe the runtime-downloaded
+components.
+
+See lab/THIRD_PARTY_NOTICES.md for third-party license information.

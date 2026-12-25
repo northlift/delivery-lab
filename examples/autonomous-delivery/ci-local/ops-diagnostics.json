@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "service": "delivery-pilot",
+  "capabilities": [
+    "availability",
+    "error_rate",
+    "latency",
+    "app_logs",
+    "deploy_logs",
+    "container_status",
+    "container_resources"
+  ]
+}

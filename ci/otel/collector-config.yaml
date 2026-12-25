@@ -1,0 +1,82 @@
+# Shared Northlift local OpenTelemetry Collector configuration.
+# Accepts OTLP/gRPC and OTLP/HTTP (Protobuf and JSON) on ephemeral local endpoints
+# and synchronously exports bounded OTLP JSONL to a private per-worktree scratch spool.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: ${env:NORTHLIFT_OTEL_BIND_HOST}:${env:NORTHLIFT_OTEL_GRPC_PORT}
+        max_recv_msg_size_mib: 2
+      http:
+        endpoint: ${env:NORTHLIFT_OTEL_BIND_HOST}:${env:NORTHLIFT_OTEL_HTTP_PORT}
+        max_request_body_size: 1048576
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+
+  transform/northlift:
+    error_mode: ignore
+    trace_statements:
+      - context: resource
+        statements:
+          - set(resource.attributes["deployment.environment.name"], "local") where resource.attributes["deployment.environment.name"] == nil
+          - set(resource.attributes["service.version"], "${env:NORTHLIFT_HEAD_AT_START}") where resource.attributes["service.version"] == nil
+          - set(resource.attributes["northlift.project"], "${env:NORTHLIFT_PROJECT_ID}")
+          - set(resource.attributes["northlift.worktree"], "${env:NORTHLIFT_WORKTREE_ID}")
+          - set(resource.attributes["northlift.head_at_start"], "${env:NORTHLIFT_HEAD_AT_START}")
+          - set(resource.attributes["northlift.invocation"], "${env:NORTHLIFT_INVOCATION_ID}")
+      - context: span
+        statements:
+          - delete_matching_keys(span.attributes, "(?i).*(password|passwd|pwd|secret|token|authorization|cookie|api[_-]?key|credential|private[_-]?key|session[_-]?id|bearer|jwt|db\\.statement).*")
+    metric_statements:
+      - context: resource
+        statements:
+          - set(resource.attributes["deployment.environment.name"], "local") where resource.attributes["deployment.environment.name"] == nil
+          - set(resource.attributes["service.version"], "${env:NORTHLIFT_HEAD_AT_START}") where resource.attributes["service.version"] == nil
+          - set(resource.attributes["northlift.project"], "${env:NORTHLIFT_PROJECT_ID}")
+          - set(resource.attributes["northlift.worktree"], "${env:NORTHLIFT_WORKTREE_ID}")
+          - set(resource.attributes["northlift.head_at_start"], "${env:NORTHLIFT_HEAD_AT_START}")
+          - set(resource.attributes["northlift.invocation"], "${env:NORTHLIFT_INVOCATION_ID}")
+      - context: datapoint
+        statements:
+          - delete_matching_keys(datapoint.attributes, "(?i).*(password|passwd|pwd|secret|token|authorization|cookie|api[_-]?key|credential|private[_-]?key|session[_-]?id|bearer|jwt|db\\.statement).*")
+    log_statements:
+      - context: resource
+        statements:
+          - set(resource.attributes["deployment.environment.name"], "local") where resource.attributes["deployment.environment.name"] == nil
+          - set(resource.attributes["service.version"], "${env:NORTHLIFT_HEAD_AT_START}") where resource.attributes["service.version"] == nil
+          - set(resource.attributes["northlift.project"], "${env:NORTHLIFT_PROJECT_ID}")
+          - set(resource.attributes["northlift.worktree"], "${env:NORTHLIFT_WORKTREE_ID}")
+          - set(resource.attributes["northlift.head_at_start"], "${env:NORTHLIFT_HEAD_AT_START}")
+          - set(resource.attributes["northlift.invocation"], "${env:NORTHLIFT_INVOCATION_ID}")
+      - context: log
+        statements:
+          - delete_matching_keys(log.attributes, "(?i).*(password|passwd|pwd|secret|token|authorization|cookie|api[_-]?key|credential|private[_-]?key|session[_-]?id|bearer|jwt|db\\.statement).*")
+
+exporters:
+  file/local:
+    path: ${env:NORTHLIFT_OTEL_SPOOL_FILE}
+    rotation:
+      max_megabytes: 4
+      max_backups: 1
+
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/northlift]
+      exporters: [file/local]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/northlift]
+      exporters: [file/local]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/northlift]
+      exporters: [file/local]

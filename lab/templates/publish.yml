@@ -1,0 +1,57 @@
+name: Lab image publisher
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        required: true
+      source_revision:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish
+    runs-on: publisher
+    container:
+      image: __CI_JOB_IMAGE__
+    timeout-minutes: 20
+    steps:
+      - name: Check out publisher
+        uses: https://data.forgejo.org/actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Build, push, SBOM and sign
+        shell: bash
+        env:
+          SOURCE_REPO: ${{ inputs.source_repo }}
+          SOURCE_REVISION: ${{ inputs.source_revision }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_PATH: .forgejo/workflows/publish.yml
+          PUBLISH_OUT_DIR: /tmp/publish
+          PUBLISH_SIGNING_KEY: ${{ secrets.PUBLISH_SIGNING_KEY }}
+          REGISTRY_AUTH_CONFIG: ${{ secrets.REGISTRY_AUTH_CONFIG }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/publish /tmp/publish-docker
+          mkdir -m 700 /tmp/publish /tmp/publish-docker
+          printf '%s' "$REGISTRY_AUTH_CONFIG" | base64 -d > /tmp/publish-docker/config.json
+          chmod 600 /tmp/publish-docker/config.json
+          export DOCKER_CONFIG=/tmp/publish-docker
+          python3.12 scripts/publish.py
+
+      - name: Upload signed receipt artifact
+        if: ${{ always() }}
+        uses: https://data.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e
+        with:
+          name: northlift-image-receipt-v1
+          path: |
+            /tmp/publish/receipt.json
+            /tmp/publish/receipt.sig
+            /tmp/publish/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 2

@@ -1,0 +1,27 @@
+{
+  "python": "3.12.12",
+  "uv": "0.13.7",
+  "gitleaks": {
+    "version": "8.30.1",
+    "binary_sha256": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509",
+    "archive_sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  },
+  "vale": {
+    "version": "3.12.0",
+    "binary_sha256": "95bb3e0f044cdc2f80e1c2a50c72527d84e073e0eb33b4ffd4b63642a9dbbde2",
+    "archive_sha256": "3f4ea05cd1f2291b660ecf11a77cbb6b544b0f3b780604ad183f63285611321b"
+  },
+  "compose": {
+    "version": "2.40.3",
+    "binary_sha256": "dba9d98e1ba5bfe11d88c99b9bd32fc4a0624a30fafe68eea34d61a3e42fd372"
+  },
+  "otelcol": {
+    "version": "0.166.0",
+    "archive_sha256": "b2feb1185c156dc9def40d800afe58977bc2c85b2560274147a4f631f3e0deda",
+    "binary_sha256": "992df5f4a45c1cdabaa2798770014b620f24cd19c2aaca55b7511dc987d9af95"
+  },
+  "squawk": {
+    "version": "2.75.0",
+    "binary_sha256": "52aca7f94616f2fee276d6815ed96d34f307e74227166a20ff3f7318d56369ca"
+  }
+}

@@ -1,0 +1,24 @@
+[project]
+name = "northlift-ci-example"
+version = "0.0.1"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["mypy==1.19.1", "pytest==9.0.2", "ruff==0.14.10"]
+
+# Representative consumer contract: same Ruff rule selection and source-root
+# shape as the enrolled Python app. The bundle contract extends mypy to the
+# installed ci/ directory when it builds the generated consumer fixture.
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["example.py"]
