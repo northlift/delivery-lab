@@ -2,10 +2,12 @@ import fcntl
 import json
 import os
 import shutil
+import socket
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -44,6 +46,58 @@ class LabGuards(unittest.TestCase):
         self.assertNotIn("/usr/bin/ip", wrapper)
         self.assertIn("\nip addr add ", wrapper)
         self.assertIn("\nip link set lo up\n", wrapper)
+
+    def test_tcp_unix_proxy_keeps_idle_connection_after_connect_timeout(self):
+        sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "ci")]
+        from lab import tcp_unix_proxy
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "upstream.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(1)
+            def serve():
+                conn, _ = listener.accept()
+                time.sleep(0.4)
+                conn.sendall(b"late")
+                conn.close()
+                listener.close()
+            server = threading.Thread(target=serve, daemon=True)
+            server.start()
+            proxy_side, client_side = socket.socketpair()
+            proxy = threading.Thread(
+                target=tcp_unix_proxy.handle, args=(proxy_side, path, 0.1), daemon=True)
+            proxy.start()
+            client_side.settimeout(2)
+            self.assertEqual(client_side.recv(16), b"late")
+            client_side.close()
+            proxy.join(timeout=2)
+            server.join(timeout=2)
+
+    def test_tcp_forward_keeps_idle_connection_after_connect_timeout(self):
+        sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "ci")]
+        from lab import tcp_forward
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        def serve():
+            conn, _ = listener.accept()
+            time.sleep(0.4)
+            conn.sendall(b"late")
+            conn.close()
+            listener.close()
+        server = threading.Thread(target=serve, daemon=True)
+        server.start()
+        proxy_side, client_side = socket.socketpair()
+        proxy = threading.Thread(
+            target=tcp_forward.serve_client,
+            args=(proxy_side, "127.0.0.1", port, 0.1), daemon=True)
+        proxy.start()
+        client_side.settimeout(2)
+        self.assertEqual(client_side.recv(16), b"late")
+        client_side.close()
+        proxy.join(timeout=2)
+        server.join(timeout=2)
 
     def test_purge_tree_removes_nested_cache(self):
         import sys as _sys

@@ -6,9 +6,10 @@ import socket
 import threading
 
 
-def serve_client(src, target_host, target_port):
+def serve_client(src, target_host, target_port, connect_timeout=15):
     try:
-        dst = socket.create_connection((target_host, target_port), timeout=15)
+        dst = socket.create_connection((target_host, target_port), timeout=connect_timeout)
+        dst.settimeout(None)
     except OSError:
         src.close()
         return

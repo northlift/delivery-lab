@@ -21,11 +21,12 @@ def pipe(src, dst):
             pass
 
 
-def handle(conn, unix_path):
+def handle(conn, unix_path, connect_timeout=5):
     try:
         upstream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        upstream.settimeout(5)
+        upstream.settimeout(connect_timeout)
         upstream.connect(unix_path)
+        upstream.settimeout(None)
     except OSError:
         conn.close()
         return
