@@ -20,6 +20,7 @@ import shlex
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tarfile
@@ -2500,21 +2501,32 @@ def purge_tree(path: Path):
     path = Path(path)
     if not path.exists():
         return
-
-    def retry_writable(func, failed_path, exc):
-        if not isinstance(exc, OSError):
-            raise exc
-        for candidate in (Path(failed_path), Path(failed_path).parent):
+    uid = os.getuid()
+    stack = [path]
+    while stack:
+        current = stack.pop()
+        try:
+            info = current.lstat()
+        except OSError:
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            continue
+        if info.st_uid == uid:
             try:
-                candidate.chmod(0o700)
+                current.chmod(info.st_mode | 0o700)
             except OSError:
                 pass
         try:
-            func(failed_path)
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(Path(entry.path))
+                    except OSError:
+                        continue
         except OSError:
-            pass
-
-    shutil.rmtree(path, onexc=retry_writable)
+            continue
+    shutil.rmtree(path, ignore_errors=True)
     if not path.exists():
         return
     uid, gid = os.getuid(), os.getgid()
