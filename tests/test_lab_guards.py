@@ -35,10 +35,15 @@ class LabGuards(unittest.TestCase):
         _sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "ci")]
         from lab import labctl
         path_parts = labctl.ENGINE_PATH.split(":")
-        for directory in ("/usr/sbin", "/sbin"):
+        self.assertEqual(path_parts[0], str(labctl.ENGINE_BIN))
+        for directory in ("/usr/local/sbin", "/usr/sbin", "/sbin"):
             self.assertIn(directory, path_parts)
         env = labctl.docker_env(Path("/tmp/run"))
         self.assertEqual(env["PATH"], labctl.ENGINE_PATH)
+        wrapper = labctl.buildkit_wrapper_text(Path("/tmp/run"))
+        self.assertNotIn("/usr/bin/ip", wrapper)
+        self.assertIn("\nip addr add ", wrapper)
+        self.assertIn("\nip link set lo up\n", wrapper)
 
     def test_purge_tree_removes_nested_cache(self):
         import sys as _sys

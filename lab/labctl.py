@@ -776,6 +776,21 @@ def write_early_configs(run_dir: Path):
     }, indent=2, sort_keys=True))
 
 
+def buildkit_wrapper_text(run_dir: Path) -> str:
+    forward_script = Path(__file__).resolve().parent / "tcp_forward.py"
+    return (
+        "#!/bin/sh\n"
+        "set -eu\n"
+        f"ip addr add {REGISTRY_HOST}/32 dev lo 2>/dev/null || true\n"
+        "ip link set lo up\n"
+        f"{shlex.quote(sys.executable)} {shlex.quote(str(forward_script))} "
+        f"--listen {REGISTRY} --target 10.0.2.2:15443 &\n"
+        "forward_pid=$!\n"
+        "trap 'kill \"$forward_pid\" 2>/dev/null || true' EXIT INT TERM\n"
+        f"{shlex.quote(str(ENGINE_BIN / 'buildkitd'))} \"$@\"\n"
+    )
+
+
 def start_engine(run_dir: Path, lock_fd: int):
     ensure_engine_assets()
     ensure_dir(run_dir / "engine", 0o700)
@@ -871,18 +886,7 @@ def start_engine(run_dir: Path, lock_fd: int):
     buildkit_log = (run_dir / "logs" / "buildkitd.log").open("ab")
     buildkit_sock = run_dir / "northlift-lab" / "buildkit.sock"
     buildkit_wrapper = run_dir / "engine" / "buildkit-with-registry.sh"
-    forward_script = Path(__file__).resolve().parent / "tcp_forward.py"
-    write_private(buildkit_wrapper, (
-        "#!/bin/sh\n"
-        "set -eu\n"
-        f"/usr/bin/ip addr add {REGISTRY_HOST}/32 dev lo 2>/dev/null || true\n"
-        "/usr/bin/ip link set lo up\n"
-        f"{shlex.quote(sys.executable)} {shlex.quote(str(forward_script))} "
-        f"--listen {REGISTRY} --target 10.0.2.2:15443 &\n"
-        "forward_pid=$!\n"
-        "trap 'kill \"$forward_pid\" 2>/dev/null || true' EXIT INT TERM\n"
-        f"{shlex.quote(str(ENGINE_BIN / 'buildkitd'))} \"$@\"\n"
-    ), 0o700)
+    write_private(buildkit_wrapper, buildkit_wrapper_text(run_dir), 0o700)
     buildkit_args = [
         str(ENGINE_BIN / "rootlesskit"),
         "--state-dir", str(run_dir / "engine" / "buildkit-rootless-state"),
