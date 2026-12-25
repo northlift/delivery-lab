@@ -23,15 +23,17 @@ feedback sink, and an optional Prometheus/OpsBroker and OpenBao setup.
 
 ## Platform and prerequisites
 
-Supported platform: **Linux x86_64 (amd64)** with unprivileged user
-namespaces and subordinate UID/GID ranges. The controller runs as your normal
-non-root user; no host Docker daemon or root access is required.
+Supported platform: **Linux x86_64 (amd64) with AVX** (the pinned MongoDB
+image requires AVX), with unprivileged user namespaces and subordinate
+UID/GID ranges. The controller runs as your normal non-root user; no host
+Docker daemon or root access is required.
 
 Required host tools and settings:
 
 - Python 3.12.12 exactly (the template bootstrap enforces this patch
   version) on `PATH` as `python3.12`;
 - `git`, `node`, `npm`, `openssl`, `curl`, and `make`;
+- standard Linux namespace and network tools: `sysctl`, `ip`, `nsenter`;
 - executable `/usr/bin/newuidmap` with the matching setuid helper permissions
   supplied by the distribution (the lab downloads its own checksum-pinned
   Docker, BuildKit, rootlesskit, slirp4netns, and fuse-overlayfs binaries);

@@ -24,13 +24,15 @@ infrastructure.
 
 ## Platform and prerequisites
 
-Supported platform: **Linux x86_64 (amd64)** with unprivileged user namespaces
-and subordinate UID/GID ranges. Run as a normal non-root user; no host Docker
-daemon or root access is required.
+Supported platform: **Linux x86_64 (amd64) with AVX** (the pinned MongoDB
+image requires AVX), unprivileged user namespaces and subordinate UID/GID
+ranges. Run as a normal non-root user; no host Docker daemon or root access
+is required.
 
 - Python 3.12.12 exactly (the template bootstrap enforces this patch
   version) on `PATH` as `python3.12`
 - `git`, `node`, `npm`, `openssl`, `curl`, and `make`
+- standard Linux namespace and network tools: `sysctl`, `ip`, `nsenter`
 - Executable `/usr/bin/newuidmap` with distribution-provided setuid permissions
 - Subordinate ID ranges of at least 65,536 IDs in `/etc/subuid` and `/etc/subgid`
 - Unprivileged user namespaces enabled (`unshare --user --map-root-user true`)

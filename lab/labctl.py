@@ -44,6 +44,7 @@ IMAGES = PINS["images"]
 ENGINE = PINS["engine"]
 ENGINE_ASSETS = ENGINE["assets"]
 ENGINE_BIN = CACHE_ROOT / "engine" / "bin"
+ENGINE_PATH = f"{ENGINE_BIN}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 ENGINE_LOCK = CACHE_ROOT / "engine.lock"
 CURRENT_RUN = CACHE_ROOT / "current"
 CI_TOOLS = Path(os.environ.get("NORTHLIFT_TOOLS", str(Path.home() / ".cache" / "northlift-ci" / "tools")))
@@ -392,7 +393,7 @@ def docker_env(run_dir: Path, extra=None):
         "DOCKER_HOST": f"unix://{run_dir}/northlift-lab/docker.sock",
         "DOCKER_CONFIG": str(run_dir / "xdg" / "docker"),
         "HOME": str(run_dir / "home-docker"),
-        "PATH": f"{ENGINE_BIN}:/usr/local/bin:/usr/bin:/bin",
+        "PATH": ENGINE_PATH,
     }
     if extra:
         env.update({k: str(v) for k, v in extra.items()})
@@ -825,7 +826,7 @@ def start_engine(run_dir: Path, lock_fd: int):
     docker_env_extra = {
         "HOME": str(run_dir / "home-engine"),
         "XDG_RUNTIME_DIR": str(run_dir / "engine" / "xdg-run"),
-        "PATH": f"{ENGINE_BIN}:/usr/local/bin:/usr/bin:/bin",
+        "PATH": ENGINE_PATH,
         "DOCKERD": str(wrapper),
         "DOCKERD_ROOTLESS_ROOTLESSKIT_STATE_DIR": str(run_dir / "engine" / "dockerd-rootless-state"),
         "DOCKERD_ROOTLESS_ROOTLESSKIT_NET": "slirp4netns",
@@ -899,7 +900,7 @@ def start_engine(run_dir: Path, lock_fd: int):
     buildkit_env = {
         "HOME": str(run_dir / "home-buildkit"),
         "XDG_RUNTIME_DIR": str(run_dir / "engine" / "xdg-run"),
-        "PATH": f"{ENGINE_BIN}:/usr/local/bin:/usr/bin:/bin",
+        "PATH": ENGINE_PATH,
         "DOCKER_CONFIG": str(run_dir / "buildkit" / "docker"),
     }
     buildkit_proc = subprocess.Popen(

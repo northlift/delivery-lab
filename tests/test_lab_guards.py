@@ -30,6 +30,16 @@ class LabGuards(unittest.TestCase):
         self.assertEqual(checks["newuidmap"]["status"], "blocked")
         self.assertEqual(checks["lab_assets"]["status"], "ok")
 
+    def test_engine_paths_include_standard_sbin_dirs(self):
+        import sys as _sys
+        _sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "ci")]
+        from lab import labctl
+        path_parts = labctl.ENGINE_PATH.split(":")
+        for directory in ("/usr/sbin", "/sbin"):
+            self.assertIn(directory, path_parts)
+        env = labctl.docker_env(Path("/tmp/run"))
+        self.assertEqual(env["PATH"], labctl.ENGINE_PATH)
+
     def test_purge_tree_removes_nested_cache(self):
         import sys as _sys
         _sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "ci")]
