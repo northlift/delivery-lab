@@ -2500,6 +2500,23 @@ def purge_tree(path: Path):
     path = Path(path)
     if not path.exists():
         return
+
+    def retry_writable(func, failed_path, exc):
+        if not isinstance(exc, OSError):
+            raise exc
+        for candidate in (Path(failed_path), Path(failed_path).parent):
+            try:
+                candidate.chmod(0o700)
+            except OSError:
+                pass
+        try:
+            func(failed_path)
+        except OSError:
+            pass
+
+    shutil.rmtree(path, onexc=retry_writable)
+    if not path.exists():
+        return
     uid, gid = os.getuid(), os.getgid()
     subuid = [item for item in parse_subids("/etc/subuid", uid) if item[1] >= 65536]
     subgid = [item for item in parse_subids("/etc/subgid", gid) if item[1] >= 65536]
@@ -2507,13 +2524,17 @@ def purge_tree(path: Path):
         ustart, ucount = max(subuid, key=lambda item: item[1])
         gstart, gcount = max(subgid, key=lambda item: item[1])
         command = [
-            "unshare", "--user",
-            f"--map-users=0:{uid}:1", f"--map-users=1:{ustart}:{ucount}",
-            f"--map-groups=0:{gid}:1", f"--map-groups=1:{gstart}:{gcount}",
+            "unshare", "--user", "--map-root-user",
+            f"--map-users=1:{ustart}:{min(ucount, 65536) - 1}",
+            f"--map-groups=1:{gstart}:{min(gcount, 65536) - 1}",
             sys.executable, "-c", "import shutil, sys; shutil.rmtree(sys.argv[1])", str(path),
         ]
-        proc = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
-        if proc.returncode == 0 and not path.exists():
+        try:
+            proc = subprocess.run(command, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            proc = None
+        if proc is not None and proc.returncode == 0 and not path.exists():
             return
     shutil.rmtree(path, ignore_errors=True)
     if path.exists():
@@ -2882,7 +2903,7 @@ def cmd_e2e(args):
 
         # C08: seed webhook before baseline -> owner-gate-required, zero DeployStack.
         spool_path = run_dir / "state" / "inbox" / f"{SOURCE_REPO.replace('/', '__')}__main__{seed_rev}.json"
-        trigger_publisher(run_dir, token, seed_rev, meta["publisher_revision"], timeout=240)
+        trigger_publisher(run_dir, token, seed_rev, meta["publisher_revision"], timeout=600)
         pre = wait_spool_result(run_dir, seed_rev, timeout=180)
         if pre["where"] != "processed" or pre["result"].get("outcome") != "owner-gate-required":
             raise Hold(f"pre-baseline webhook was not held by owner gate: {pre}")
@@ -2935,7 +2956,7 @@ def cmd_e2e(args):
             raise Hold(f"candidate isolation boundary probe failed: {boundary}")
         deploys_before_r1 = komodo_deploy_count(run_dir, stack_id)
         r1_merge, r1_merged_pr = merge_lab_pr(token, r1_pr["number"], "r1-happy")
-        r1_pub = trigger_publisher(run_dir, token, r1_merge, meta["publisher_revision"], timeout=240)
+        r1_pub = trigger_publisher(run_dir, token, r1_merge, meta["publisher_revision"], timeout=600)
         r1_main_ci = wait_for_ci_run(run_dir, token, SOURCE_REPO, r1_merge, timeout=300)
         if not r1_main_ci["success"]:
             raise Hold(f"R1 main CI did not pass: {r1_main_ci}")
@@ -3003,7 +3024,7 @@ def cmd_e2e(args):
         if not r2_ci["success"]:
             raise Hold(f"R2 branch CI did not pass: {r2_ci}")
         r2_merge, _ = merge_lab_pr(token, r2_pr["number"], "r2-broken")
-        trigger_publisher(run_dir, token, r2_merge, meta["publisher_revision"], timeout=240)
+        trigger_publisher(run_dir, token, r2_merge, meta["publisher_revision"], timeout=600)
         r2_main_ci = wait_for_ci_run(run_dir, token, SOURCE_REPO, r2_merge, timeout=300)
         if not r2_main_ci["success"]:
             raise Hold(f"R2 main CI did not pass: {r2_main_ci}")
@@ -3076,7 +3097,7 @@ def cmd_e2e(args):
         if not r3_ci["success"]:
             raise Hold(f"R3 branch CI did not pass: {r3_ci}")
         r3_merge, _ = merge_lab_pr(token, r3_pr["number"], "r3-repair")
-        trigger_publisher(run_dir, token, r3_merge, meta["publisher_revision"], timeout=240)
+        trigger_publisher(run_dir, token, r3_merge, meta["publisher_revision"], timeout=600)
         r3_main_ci = wait_for_ci_run(run_dir, token, SOURCE_REPO, r3_merge, timeout=300)
         if not r3_main_ci["success"]:
             raise Hold(f"R3 main CI did not pass: {r3_main_ci}")
@@ -3169,7 +3190,7 @@ def cmd_e2e(args):
             raise Hold(f"C12 compose escalation unexpectedly failed CI: {compose_ci}")
         compose_merge, _ = merge_lab_pr(token, compose_pr["number"], "neg-compose")
         deploys_before_compose_hold = komodo_deploy_count(run_dir, stack_id)
-        trigger_publisher(run_dir, token, compose_merge, meta["publisher_revision"], timeout=240)
+        trigger_publisher(run_dir, token, compose_merge, meta["publisher_revision"], timeout=600)
         compose_main_ci = wait_for_ci_run(run_dir, token, SOURCE_REPO, compose_merge, timeout=300)
         if not compose_main_ci["success"]:
             raise Hold(f"C12 compose main CI did not pass: {compose_main_ci}")

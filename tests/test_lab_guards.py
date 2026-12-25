@@ -99,6 +99,17 @@ class LabGuards(unittest.TestCase):
         proxy.join(timeout=2)
         server.join(timeout=2)
 
+    def test_purge_tree_removes_readonly_directory(self):
+        sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "ci")]
+        from lab import labctl
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "cache"
+            target.mkdir()
+            (target / "file").write_text("x", encoding="utf-8")
+            target.chmod(0o500)
+            labctl.purge_tree(target)
+            self.assertFalse(target.exists())
+
     def test_purge_tree_removes_nested_cache(self):
         import sys as _sys
         _sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / "ci")]
