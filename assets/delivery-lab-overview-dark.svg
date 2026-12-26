@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="356" viewBox="0 0 960 356" role="img" aria-labelledby="title desc">
+  <title id="title">Northlift Delivery Lab architecture and delivery flow</title>
+  <desc id="desc">A disposable local lab inside one rootless Docker engine. A Forgejo pull request runs a candidate CI job on the CI network with no deployment secrets or Docker socket. The publisher runner builds the merged revision, pushes a digest-pinned OCI image to a TLS registry on the control network, and signs a build receipt with a CycloneDX SBOM. A delivery worker deploys through Komodo to delivery-pilot on the target network, then verifies health and behavior. Failed verification triggers rollback to the last-known-good image and signed feedback; a repaired revision goes through a new pull request, CI, build, and policy checks. The diagram lists the three isolated Docker networks and notes loopback-only ports, generated credentials and keys, and teardown of containers, networks, and volumes.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0.8 L7.4 4 L0 7.2 Z" fill="#8b949e"/></marker>
+    <marker id="fail" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0.8 L7.4 4 L0 7.2 Z" fill="#d29922"/></marker>
+  </defs>
+  <rect width="960" height="356" fill="#0d1117"/>
+  <text x="24" y="29" font-size="10.5" font-weight="600" fill="#8b949e">Disposable local lab · loopback only</text>
+  <rect x="24" y="46" width="213" height="118" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="36" y="70" font-size="12.8" font-weight="600" fill="#e6edf3">1. Change &amp; CI</text>
+  <text x="36" y="93" font-size="11" fill="#9da7b3">Forgejo PR + protected main</text>
+  <text x="36" y="110" font-size="11" fill="#9da7b3">candidate CI job: CI network</text>
+  <text x="36" y="127" font-size="11" fill="#9da7b3">no deploy secrets or socket</text>
+  <circle cx="40" cy="148.5" r="4" fill="#8b949e"/>
+  <text x="50" y="152" font-size="10.2" fill="#9da7b3">CI network</text>
+  <rect x="257" y="46" width="213" height="118" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="269" y="70" font-size="12.8" font-weight="600" fill="#e6edf3">2. Build &amp; publish</text>
+  <text x="269" y="93" font-size="11" fill="#9da7b3">publisher runner + BuildKit</text>
+  <text x="269" y="110" font-size="11" fill="#9da7b3">digest-pinned OCI image</text>
+  <text x="269" y="127" font-size="11" fill="#9da7b3">Ed25519 receipt + SBOM</text>
+  <circle cx="273" cy="148.5" r="4" fill="#58a6ff"/>
+  <text x="283" y="152" font-size="10.2" fill="#9da7b3">Control network</text>
+  <rect x="490" y="46" width="213" height="118" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="502" y="70" font-size="12.8" font-weight="600" fill="#e6edf3">3. Deploy &amp; verify</text>
+  <text x="502" y="93" font-size="11" fill="#9da7b3">webhook to delivery worker</text>
+  <text x="502" y="110" font-size="11" fill="#9da7b3">Komodo Core + Periphery</text>
+  <text x="502" y="127" font-size="11" fill="#9da7b3">delivery-pilot health + behavior</text>
+  <circle cx="506" cy="148.5" r="4" fill="#58a6ff"/>
+  <circle cx="518" cy="148.5" r="4" fill="#3fb950"/>
+  <text x="528" y="152" font-size="10.2" fill="#9da7b3">Control to target</text>
+  <rect x="723" y="46" width="213" height="118" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="735" y="70" font-size="12.8" font-weight="600" fill="#e6edf3">4. Report &amp; recover</text>
+  <text x="735" y="93" font-size="11" fill="#9da7b3">rollback to last-known-good</text>
+  <text x="735" y="110" font-size="11" fill="#9da7b3">repair after restored state</text>
+  <text x="735" y="127" font-size="11" fill="#9da7b3">signed feedback + JSON receipt</text>
+  <circle cx="739" cy="148.5" r="4" fill="#58a6ff"/>
+  <circle cx="751" cy="148.5" r="4" fill="#3fb950"/>
+  <text x="761" y="152" font-size="10.2" fill="#9da7b3">Control + target</text>
+  <path d="M 238 105 H 256" fill="none" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M 471 105 H 489" fill="none" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M 704 105 H 722" fill="none" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M 596.5 164 V 178 Q 596.5 186 604.5 186 H 821.5 Q 829.5 186 829.5 178 V 166" fill="none" stroke="#d29922" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#fail)"/>
+  <text x="713" y="203" text-anchor="middle" font-size="10.4" font-weight="600" fill="#d29922">failed verification: rollback to last-known-good</text>
+  <path d="M 890 164 V 236 Q 890 244 882 244 H 138 Q 130 244 130 236 V 166" fill="none" stroke="#d29922" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#fail)"/>
+  <text x="510" y="263" text-anchor="middle" font-size="10.4" font-weight="600" fill="#d29922">repaired revision: new PR, CI, build and policy checks</text>
+  <line x1="24" y1="282" x2="936" y2="282" stroke="#30363d" stroke-width="1"/>
+  <text x="24" y="301" font-size="10.8" font-weight="600" fill="#e6edf3">Three isolated Docker networks</text>
+  <circle cx="28" cy="317.5" r="4" fill="#8b949e"/>
+  <text x="38" y="321" font-size="10.4" fill="#9da7b3">CI: Forgejo + candidate runner</text>
+  <circle cx="250" cy="317.5" r="4" fill="#58a6ff"/>
+  <text x="260" y="321" font-size="10.4" fill="#9da7b3">Control: Forgejo, publisher, registry, worker, feedback, Komodo</text>
+  <circle cx="630" cy="317.5" r="4" fill="#3fb950"/>
+  <text x="640" y="321" font-size="10.4" fill="#9da7b3">Target: delivery-worker + delivery-pilot</text>
+  <text x="24" y="341" font-size="10.2" fill="#9da7b3">Loopback-only published ports · generated credentials and keys · teardown removes containers, networks, and volumes</text>
+</svg>
