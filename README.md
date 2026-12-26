@@ -1,4 +1,8 @@
-# Northlift delivery lab
+# Northlift Delivery Lab
+
+[![CI](https://github.com/northlift/delivery-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/northlift/delivery-lab/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/northlift/delivery-lab)](https://github.com/northlift/delivery-lab/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 A one-command, disposable end-to-end environment for the Northlift delivery
 pipeline. It runs a real source change through local Git hosting, CI, image
@@ -8,6 +12,8 @@ rollback, repair, and signed feedback using checksum-pinned local components.
 This repository is a sanitized public snapshot for local, trusted-fixture
 experimentation. It is non-production and does not connect to private Northlift
 infrastructure.
+
+**[What it demonstrates](#what-it-demonstrates)** · [Platform and prerequisites](#platform-and-prerequisites) · [Quick start](#quick-start) · [Safety boundaries](#safety-boundaries) · [Tests and CI](#tests-and-ci) · [License](#license) · [Security](SECURITY.md)
 
 ## What it demonstrates
 
@@ -44,7 +50,7 @@ See [lab/README.md](https://github.com/northlift/delivery-lab/blob/main/lab/READ
 for the full platform, lifecycle, optional profile, isolation, and
 troubleshooting documentation.
 
-## Quickstart
+## Quick start
 
 ```sh
 make lab-doctor
