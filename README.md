@@ -83,6 +83,9 @@ a Docker daemon or lab network access:
 make test
 ```
 
+The included GitHub Actions workflow pins `ubuntu-24.04` and Python 3.12.12 so
+its interpreter is available from the setup-python version manifest.
+
 The real rootless end-to-end lab is a manual local run because hosted CI runners
 cannot reliably provide the required user namespaces and persistent lab engine.
 
